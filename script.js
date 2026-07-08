@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyCQ1M_sq7lxtpIsnS4Z17ap5IqcOmUEqSM",
@@ -126,6 +126,7 @@ const detailProductName = document.getElementById('detail-product-name');
 const detailProductStatus = document.getElementById('detail-product-status');
 const detailProgressText = document.getElementById('detail-progress-text');
 const detailProgressFill = document.getElementById('detail-progress-fill');
+const btnDeleteProduct = document.getElementById('btn-delete-product');
 
 const coreChecklistsContainer = document.getElementById('core-checklists');
 const marketplacesChecklistsContainer = document.getElementById('marketplaces-checklists');
@@ -582,6 +583,29 @@ btnSaveProduct.addEventListener('click', async () => {
 inputNewProductName.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') {
         btnSaveProduct.click();
+    }
+});
+
+btnDeleteProduct.addEventListener('click', async () => {
+    if (!currentProductId) return;
+    
+    const confirmDelete = confirm("Tem certeza que deseja excluir este produto? Essa ação não pode ser desfeita e vai apagar para toda a equipe.");
+    if (confirmDelete) {
+        try {
+            await deleteDoc(doc(db, "products", currentProductId));
+            
+            // Voltar para a tela inicial
+            currentProductId = null;
+            viewDetails.classList.remove('active');
+            viewList.classList.remove('hidden');
+            
+            setTimeout(() => {
+                viewDetails.classList.add('hidden');
+                viewList.classList.add('active');
+            }, 50);
+        } catch (e) {
+            alert("Erro ao excluir o produto: " + e.message);
+        }
     }
 });
 

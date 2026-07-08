@@ -16,7 +16,7 @@
         <div class="orb orb-2"></div>
     </div>
 
-    <div class="app-container">
+    <div class="app-container" style="display: none;">
         <!-- HEADER -->
         <header class="app-header">
             <div class="logo">
@@ -56,14 +56,19 @@
 
         <!-- VIEW: PRODUCT DETAILS -->
         <main id="view-details" class="view hidden">
-            <div class="details-header">
-                <button id="btn-back" class="btn-icon">
-                    <i class='bx bx-arrow-back'></i> Voltar
-                </button>
-                <div class="details-title">
-                    <h2 id="detail-product-name">Nome do Produto</h2>
-                    <span id="detail-product-status" class="status-badge">Em andamento</span>
+            <div class="details-header mt-3" style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <button id="btn-back" class="btn-icon">
+                        <i class='bx bx-arrow-back'></i> Voltar
+                    </button>
+                    <div class="details-title">
+                        <h2 id="detail-product-name">Nome do Produto</h2>
+                        <span id="detail-product-status" class="status-badge">Em andamento</span>
+                    </div>
                 </div>
+                <button id="btn-delete-product" class="btn-icon" style="color: #ef4444; border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.1);">
+                    <i class='bx bx-trash'></i> Excluir
+                </button>
             </div>
 
             <div class="progress-section card-glass">
@@ -123,7 +128,7 @@
         </div>
     </div>
     <!-- MODAL LOGIN -->
-    <div id="login-screen" class="modal-overlay">
+    <div id="login-screen" class="modal-overlay hidden">
         <div class="modal-content card-glass login-card">
             <div class="modal-header">
                 <h2 id="login-title">Acessar Sistema</h2>
