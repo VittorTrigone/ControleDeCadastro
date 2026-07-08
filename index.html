@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CadastroTracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Boxicons for icons -->
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+</head>
+<body>
+    <!-- Premium Dynamic Background -->
+    <div class="background-orbs">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="logo">
+                <i class='bx bx-check-shield'></i>
+                <h1>CadastroTracker</h1>
+            </div>
+            <div class="header-right">
+                <button id="btn-new-product" class="btn-primary hidden">
+                    <i class='bx bx-plus'></i> Novo Produto
+                </button>
+                <button id="btn-logout" class="btn-icon hidden">
+                    <i class='bx bx-log-out'></i> Sair
+                </button>
+            </div>
+        </header>
+
+        <!-- VIEW: PRODUCT LIST -->
+        <main id="view-list" class="view active">
+            <div class="header-actions">
+                <h2>Meus Produtos</h2>
+                <div class="search-bar">
+                    <i class='bx bx-search'></i>
+                    <input type="text" id="search-input" placeholder="Buscar produto...">
+                </div>
+            </div>
+            
+            <div id="products-grid" class="products-grid">
+                <!-- Products will be injected here via JS -->
+            </div>
+            
+            <div id="empty-state" class="empty-state hidden">
+                <i class='bx bx-package'></i>
+                <h3>Nenhum produto cadastrado</h3>
+                <p>Comece adicionando seu primeiro produto para acompanhar o progresso.</p>
+            </div>
+        </main>
+
+        <!-- VIEW: PRODUCT DETAILS -->
+        <main id="view-details" class="view hidden">
+            <div class="details-header">
+                <button id="btn-back" class="btn-icon">
+                    <i class='bx bx-arrow-back'></i> Voltar
+                </button>
+                <div class="details-title">
+                    <h2 id="detail-product-name">Nome do Produto</h2>
+                    <span id="detail-product-status" class="status-badge">Em andamento</span>
+                </div>
+            </div>
+
+            <div class="progress-section card-glass">
+                <div class="progress-info">
+                    <h3>Progresso Total do Cadastro</h3>
+                    <span id="detail-progress-text" class="progress-percentage">0%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="detail-progress-fill" class="progress-bar-fill"></div>
+                </div>
+            </div>
+
+            <div class="section-title">
+                <h2>Dados do Produto</h2>
+                <p>Preencha todas as informações base para liberar os marketplaces.</p>
+            </div>
+            
+            <div class="checklists-container" id="core-checklists">
+                <!-- Checklists Base Injetados Via JS -->
+            </div>
+
+            <div class="section-title mt-3">
+                <h2>Marketplaces</h2>
+                <p>Configure as tarefas específicas para cada canal de venda.</p>
+            </div>
+
+            <!-- Lock wrapper -->
+            <div id="marketplaces-wrapper" class="locked-wrapper">
+                <div class="lock-overlay" id="lock-overlay">
+                    <i class='bx bx-lock-alt'></i>
+                    <span>Complete os "Dados do Produto" para desbloquear</span>
+                </div>
+                <div class="checklists-container" id="marketplaces-checklists">
+                    <!-- Marketplaces Injetados Via JS -->
+                </div>
+            </div>
+            
+        </main>
+    </div>
+
+    <!-- MODAL NOVO PRODUTO -->
+    <div id="modal-new-product" class="modal-overlay hidden">
+        <div class="modal-content card-glass">
+            <div class="modal-header">
+                <h2>Adicionar Novo Produto</h2>
+                <button id="btn-close-modal" class="btn-icon"><i class='bx bx-x'></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="new-product-name">Nome do Produto</label>
+                    <input type="text" id="new-product-name" placeholder="Ex: Tênis Nike Air Max">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-save-product" class="btn-primary">Salvar Produto</button>
+            </div>
+        </div>
+    </div>
+    <!-- MODAL LOGIN -->
+    <div id="login-screen" class="modal-overlay">
+        <div class="modal-content card-glass login-card">
+            <div class="modal-header">
+                <h2 id="login-title">Acessar Sistema</h2>
+            </div>
+            <form id="login-form" action="#" method="POST">
+                <div class="modal-body">
+                    <div class="form-group hidden" id="group-register-username">
+                        <label for="register-username">Nome de Usuário</label>
+                        <input type="text" id="register-username" placeholder="Ex: vittor (sem espaços)">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-email" id="label-login-email">E-mail</label>
+                        <input type="email" id="login-email" name="username" autocomplete="username" placeholder="seu@email.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Senha</label>
+                        <input type="password" id="login-password" name="password" autocomplete="current-password" placeholder="Sua senha secreta" required>
+                    </div>
+                    <p id="login-error" class="error-msg hidden"></p>
+                </div>
+                <div class="modal-footer login-footer">
+                    <button type="submit" id="btn-login-action" class="btn-primary w-100">Entrar</button>
+                    <p class="toggle-auth-mode">
+                        <span id="auth-mode-text">Não tem uma conta?</span> <span id="toggle-auth-link">Cadastre-se</span>
+                    </p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('error', function(e) {
+            alert("Erro Global: " + e.message + " at " + e.filename + ":" + e.lineno);
+        });
+        window.addEventListener('unhandledrejection', function(e) {
+            alert("Erro Promessa: " + e.reason);
+        });
+    </script>
+    <script type="module" src="script.js"></script>
+</body>
+</html>

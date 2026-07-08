@@ -1,0 +1,56 @@
+/* Marketplaces specific controls */
+.marketplace-controls {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.not-applicable-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.not-applicable-check:hover {
+    color: var(--text-primary);
+}
+
+.not-applicable-check input[type="checkbox"] {
+    accent-color: #ef4444;
+    cursor: pointer;
+}
+
+.marketplace-responsible {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.input-responsavel {
+    width: 100%;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border-color);
+    color: white;
+    padding: 0.6rem;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    outline: none;
+    transition: var(--transition);
+}
+
+.input-responsavel:focus {
+    border-color: var(--primary-color);
+    background: rgba(0, 0, 0, 0.4);
+}
+
+/* Disabled state when "naoPossivel" is true */
+.disabled-marketplace .task-list,
+.disabled-marketplace .marketplace-responsible {
+    opacity: 0.4;
+    pointer-events: none;
+    filter: grayscale(100%);
+}
