@@ -27,6 +27,9 @@
                 <button id="btn-export-products" class="btn-icon hidden" title="Exportar Backup">
                     <i class='bx bx-export'></i>
                 </button>
+                <button id="btn-settings" class="btn-icon hidden" title="Configurações">
+                    <i class='bx bx-cog'></i>
+                </button>
                 <button id="btn-new-product" class="btn-primary hidden">
                     <i class='bx bx-plus'></i> Novo Produto
                 </button>
@@ -89,6 +92,36 @@
                 <p>Preencha todas as informações base para liberar os marketplaces.</p>
             </div>
             
+            <div class="card-glass" style="margin-bottom: 2rem; padding: 1.5rem;">
+                <div class="form-group" style="margin-bottom: 1rem; position: relative;">
+                    <label style="font-size: 0.85rem; color: var(--text-secondary);">SKU Conectado (Tiny/Olist)</label>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; position: relative;">
+                        <i class='bx bx-search' style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
+                        <input type="text" id="detail-product-sku" style="padding-left: 2.5rem; background: #18181b; color: var(--text-primary); border: 1px solid var(--glass-border);" placeholder="Buscar por SKU ou Nome...">
+                        <input type="hidden" id="detail-product-olist-id">
+                    </div>
+                    <!-- Dropdown de Resultados (Detalhes) -->
+                    <div id="detail-sku-search-results" class="search-results-dropdown hidden" style="position: absolute; top: 100%; left: 0; right: 0; background: #18181b; border: 1px solid var(--glass-border); border-radius: 4px; max-height: 200px; overflow-y: auto; z-index: 100;">
+                    </div>
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-secondary);">
+                        <span>Título até 100 caracteres</span>
+                        <span id="detail-counter-title100" style="font-size: 0.75rem;">0/100</span>
+                    </label>
+                    <input type="text" id="detail-product-title100" maxlength="100" placeholder="Vazio">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-secondary);">
+                        <span>Título até 60 caracteres</span>
+                        <span id="detail-counter-title60" style="font-size: 0.75rem;">0/60</span>
+                    </label>
+                    <input type="text" id="detail-product-title60" maxlength="60" placeholder="Vazio">
+                </div>
+            </div>
+            
             <div class="checklists-container" id="core-checklists">
                 <!-- Checklists Base Injetados Via JS -->
             </div>
@@ -114,22 +147,105 @@
 
     <!-- MODAL NOVO PRODUTO -->
     <div id="modal-new-product" class="modal-overlay hidden">
-        <div class="modal-content card-glass">
+        <div class="modal-content card-glass" style="max-width: 600px;">
             <div class="modal-header">
                 <h2>Adicionar Novo Produto</h2>
                 <button id="btn-close-modal" class="btn-icon"><i class='bx bx-x'></i></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
                 <div class="form-group">
-                    <label for="new-product-name">Nome do Produto</label>
+                    <label for="new-product-name">Nome do Produto <span style="color:var(--danger-color)">*</span></label>
                     <input type="text" id="new-product-name" placeholder="Ex: Tênis Nike Air Max">
+                </div>
+                
+                <div class="form-group" style="position: relative; margin-top: 1rem;">
+                    <label for="new-product-sku">Conectar SKU (Tiny/Olist)</label>
+                    <div style="position: relative;">
+                        <i class='bx bx-search' style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
+                        <input type="text" id="new-product-sku" placeholder="Buscar por SKU ou Nome..." style="padding-left: 2.5rem;">
+                        <input type="hidden" id="new-product-olist-id">
+                    </div>
+                    <!-- Dropdown de Resultados -->
+                    <div id="sku-search-results" class="search-results-dropdown hidden" style="position: absolute; top: 100%; left: 0; right: 0; background: #18181b; border: 1px solid var(--glass-border); border-radius: 4px; max-height: 200px; overflow-y: auto; z-index: 100;">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label for="new-product-title100" style="display: flex; justify-content: space-between;">
+                        <span>Título até 100 caracteres</span>
+                        <span id="counter-title100" style="color: var(--text-secondary); font-size: 0.75rem;">0/100</span>
+                    </label>
+                    <input type="text" id="new-product-title100" maxlength="100" placeholder="Ex: Tênis Esportivo Corrida Conforto Premium">
+                </div>
+
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label for="new-product-title60" style="display: flex; justify-content: space-between;">
+                        <span>Título até 60 caracteres</span>
+                        <span id="counter-title60" style="color: var(--text-secondary); font-size: 0.75rem;">0/60</span>
+                    </label>
+                    <input type="text" id="new-product-title60" maxlength="60" placeholder="Ex: Tênis Esportivo Corrida">
                 </div>
             </div>
             <div class="modal-footer">
-                <button id="btn-save-product" class="btn-primary">Salvar Produto</button>
+                <button id="btn-save-product" class="btn-primary" style="width: 100%;">Salvar Produto</button>
             </div>
         </div>
     </div>
+
+    <!-- MODAL CONFIGURAÇÕES (OAUTH) -->
+    <div id="settings-modal" class="modal-overlay hidden">
+        <div class="modal-content card-glass" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>Configurações do Olist / Tiny</h2>
+                <button id="btn-close-settings" class="btn-icon"><i class='bx bx-x'></i></button>
+            </div>
+            <div class="modal-body" style="padding: 1.5rem;">
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.875rem;">Credenciais seguras do Olist / Tiny. Ao salvar, os dados são trancados para evitar edições acidentais.</p>
+                
+                <div style="margin-bottom: 1rem;">
+                    <label style="display:block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.25rem;">URL de Redirecionamento <span style="color: var(--warning-color);">(⚠️ Copie essa URL e cole nas configurações do App no painel do Tiny)</span></label>
+                    <div style="display: flex; align-items: center; background: #18181b; padding: 0.75rem; border-radius: 4px; border: 1px solid var(--glass-border); opacity: 0.7;">
+                        <i class='bx bx-lock' style="color: var(--text-secondary); margin-right: 0.5rem;"></i>
+                        <span id="oauth-redirect-uri" style="color: var(--text-primary); font-family: monospace; user-select: all;">http://localhost:3000/callback</span>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                    <div>
+                        <label style="display:block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Client ID</label>
+                        <input type="text" id="oauth-client-id" readonly style="width:100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--glass-border); background: #18181b; color: var(--text-primary); opacity: 0.7;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.25rem;">Client Secret</label>
+                        <input type="password" id="oauth-client-secret" readonly style="width:100%; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--glass-border); background: #18181b; color: var(--text-primary); opacity: 0.7;">
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end; padding-top: 1rem; border-top: 1px solid var(--glass-border);">
+                    <button class="btn-icon" id="btn-oauth-edit" title="Editar">
+                        <i class='bx bx-edit'></i> Editar
+                    </button>
+                    <button class="btn-icon" id="btn-oauth-save" disabled style="opacity: 0.5; cursor: not-allowed;" title="Salvar">
+                        <i class='bx bx-save'></i> Salvar
+                    </button>
+                    <button class="btn-primary" id="btn-oauth-connect">
+                        <i class='bx bx-link'></i> Conectar API
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OAUTH LOADING OVERLAY -->
+    <div class="modal-overlay hidden" id="oauth-loading-overlay" style="z-index: 10000; text-align: center; justify-content: center;">
+        <div class="modal-content card-glass" style="max-width: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem;">
+            <div class="loader-spinner" style="border: 4px solid var(--glass-border); border-top: 4px solid var(--primary-color); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 1rem;"></div>
+            <h3 id="oauth-loading-title" style="margin-bottom: 0.5rem;">Aguardando Autorização...</h3>
+            <div id="oauth-loading-progress" style="font-size: 2rem; font-weight: bold; color: var(--primary-color);">0%</div>
+            <p id="oauth-loading-subtitle" style="color: var(--text-secondary); margin-top: 0.5rem; font-size: 0.875rem;">Siga as instruções na janela pop-up do Tiny.</p>
+        </div>
+    </div>
+    <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
     <!-- MODAL LOGIN -->
     <div id="login-screen" class="modal-overlay hidden">
         <div class="modal-content card-glass login-card">
