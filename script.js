@@ -99,6 +99,7 @@ const loginScreen = document.getElementById('login-screen');
 const appContainer = document.querySelector('.app-container');
 const btnLogout = document.getElementById('btn-logout');
 const btnNewProductHeader = document.getElementById('btn-new-product');
+const btnExportProducts = document.getElementById('btn-export-products');
 
 const loginEmailInput = document.getElementById('login-email');
 const loginPasswordInput = document.getElementById('login-password');
@@ -157,6 +158,7 @@ onAuthStateChanged(auth, async (user) => {
         appContainer.style.display = 'block';
         btnLogout.classList.remove('hidden');
         btnNewProductHeader.classList.remove('hidden');
+        btnExportProducts.classList.remove('hidden');
         
         // Start fetching data from Firestore
         startProductsListener();
@@ -166,6 +168,7 @@ onAuthStateChanged(auth, async (user) => {
         appContainer.style.display = 'none';
         btnLogout.classList.add('hidden');
         btnNewProductHeader.classList.add('hidden');
+        btnExportProducts.classList.add('hidden');
     }
 });
 
@@ -264,6 +267,20 @@ loginForm.addEventListener('submit', async (e) => {
 
 btnLogout.addEventListener('click', () => {
     signOut(auth);
+});
+
+btnExportProducts.addEventListener('click', () => {
+    if (products.length === 0) {
+        alert("Nenhum produto cadastrado para exportar.");
+        return;
+    }
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(products, null, 2));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", "backup_produtos_" + new Date().toISOString().split('T')[0] + ".json");
+    document.body.appendChild(downloadAnchorNode); 
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
 });
 
 // ----------------------------------------------------
@@ -587,11 +604,19 @@ inputNewProductName.addEventListener('keypress', (e) => {
 });
 
 btnDeleteProduct.addEventListener('click', async () => {
-    if (!currentProductId) return;
+    if (!currentProductId) {
+        alert("Erro: Produto não selecionado.");
+        return;
+    }
     
     const confirmDelete = confirm("Tem certeza que deseja excluir este produto? Essa ação não pode ser desfeita e vai apagar para toda a equipe.");
     if (confirmDelete) {
+        const originalText = btnDeleteProduct.innerHTML;
         try {
+            btnDeleteProduct.innerHTML = "<i class='bx bx-loader-alt bx-spin'></i> Excluindo...";
+            btnDeleteProduct.disabled = true;
+            btnDeleteProduct.style.opacity = '0.5';
+            
             await deleteDoc(doc(db, "products", currentProductId));
             
             // Voltar para a tela inicial
@@ -603,8 +628,13 @@ btnDeleteProduct.addEventListener('click', async () => {
                 viewDetails.classList.add('hidden');
                 viewList.classList.add('active');
             }, 50);
+            
         } catch (e) {
             alert("Erro ao excluir o produto: " + e.message);
+        } finally {
+            btnDeleteProduct.innerHTML = originalText;
+            btnDeleteProduct.disabled = false;
+            btnDeleteProduct.style.opacity = '1';
         }
     }
 });
