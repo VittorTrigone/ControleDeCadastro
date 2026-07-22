@@ -107,22 +107,9 @@ async function sincronizarCatalogo() {
         let temMaisPaginas = true;
 
         while(temMaisPaginas) {
-            const url = `https://erp.tiny.com.br/public-api/v3/produtos?limit=${limit}&offset=${offset}`;
-            let resposta = await fetch(url, { 
-                headers: { 'Authorization': `Bearer ${config.access_token}` }
-            });
-            
-            if (resposta.status === 401) {
-                try {
-                    config.access_token = await renovarToken();
-                    resposta = await fetch(url, { 
-                        headers: { 'Authorization': `Bearer ${config.access_token}` }
-                    });
-                } catch(renovarErro) {
-                    console.error('❌ Falha ao tentar renovar token. Abortando sincronização.');
-                    return; // Sai silenciosamente da sync sem crachar o app
-                }
-            }
+            const url = `https://api.tiny.com.br/public-api/v3/produtos?limit=${limit}&offset=${offset}`;
+            await new Promise(r => setTimeout(r, 400));
+            let resposta = await fetchComRetry(url);
 
             if (resposta.ok) {
                 const dados = await resposta.json();
@@ -142,9 +129,9 @@ async function sincronizarCatalogo() {
         }
 
         catalogoEmMemoria = todosOsProdutos;
-        console.log(`✅ Sincronização concluída! Total: ${catalogoEmMemoria.length} produtos.\n`);
+        console.log(`✅ Sincronização de catálogo concluída! Total: ${catalogoEmMemoria.length} produtos.\n`);
         
-        // Assim que termina a sync do catálogo, sincroniza as vendas via Pedidos em segundo plano
+        // Sincroniza vendas via Pedidos em segundo plano após o catálogo
         sincronizarVendasPorPedidos();
     } catch (e) {
         console.error('❌ Erro crítico em sincronizarCatalogo:', e);
@@ -189,77 +176,114 @@ async function fetchComRetry(url, options = {}, maxRetries = 5) {
 let vendasPorProdutoMap = {};
 
 async function sincronizarVendasPorPedidos() {
-    console.log('\n🛍️ Iniciando sincronização de vendas via Pedidos...');
+    console.log('\n🛍️ Iniciando sincronização de vendas por pedidos (janelas de 7 dias)...');
     try {
         let config = await lerConfig();
         if (!config.access_token) return;
 
-        // Pega os pedidos dos últimos 30 dias
-        const d = new Date();
-        d.setDate(d.getDate() - 30);
-        const dataInicial = d.toISOString().split('T')[0];
+        // Criar 4 janelas de 7 dias cobrindo os últimos 28 dias
+        const hoje = new Date();
+        const janelas = [];
+        for (let i = 0; i < 4; i++) {
+            const dEnd = new Date(hoje);
+            dEnd.setDate(dEnd.getDate() - (i * 7));
+            const dStart = new Date(dEnd);
+            dStart.setDate(dStart.getDate() - 7);
 
-        let offset = 0;
-        const limit = 100;
-        let temMaisPaginas = true;
+            janelas.push({
+                dataInicial: dStart.toISOString().split('T')[0],
+                dataFinal: dEnd.toISOString().split('T')[0]
+            });
+        }
 
-        while (temMaisPaginas) {
-            const url = `https://api.tiny.com.br/public-api/v3/pedidos?dataInicial=${dataInicial}&limit=${limit}&offset=${offset}&orderBy=desc`;
-            let resposta = await fetchComRetry(url);
+        for (const janela of janelas) {
+            let offset = 0;
+            const limit = 100;
+            let temMaisPaginas = true;
 
-            if (!resposta.ok) {
-                console.error(`❌ Erro ao listar pedidos: status ${resposta.status}`);
-                break;
-            }
+            while (temMaisPaginas) {
+                const url = `https://api.tiny.com.br/public-api/v3/pedidos?dataInicial=${janela.dataInicial}&dataFinal=${janela.dataFinal}&limit=${limit}&offset=${offset}&orderBy=desc`;
+                let resposta = await fetchComRetry(url);
 
-            const data = await resposta.json();
-            const pedidos = data.itens || [];
+                if (!resposta.ok) break;
 
-            if (pedidos.length === 0) {
-                temMaisPaginas = false;
-                break;
-            }
+                const data = await resposta.json();
+                const pedidos = data.itens || [];
 
-            for (const p of pedidos) {
-                // Descarta pedidos cancelados (situação 2)
-                if (p.situacao === 2) continue;
+                if (pedidos.length === 0) {
+                    temMaisPaginas = false;
+                    break;
+                }
 
-                try {
-                    await new Promise(r => setTimeout(r, 450)); // 450ms de delay para não tomar 429 da API do Tiny
-                    const urlDet = `https://api.tiny.com.br/public-api/v3/pedidos/${p.id}`;
-                    let resDet = await fetchComRetry(urlDet);
+                for (const p of pedidos) {
+                    // Descarta pedidos cancelados (situação 2)
+                    if (p.situacao === 2) continue;
 
-                    if (resDet.ok) {
-                        const det = await resDet.json();
-                        const itens = det.itens || [];
-                        for (const item of itens) {
-                            const prodId = String(item.produto?.id || item.idProduto || '');
-                            const skuCandidate = item.produto?.sku || item.produto?.codigo || item.sku || item.codigo || '';
-                            const rawSku = String(skuCandidate).trim();
-                            const lowerSku = rawSku.toLowerCase();
+                    try {
+                        await new Promise(r => setTimeout(r, 1000)); // 1000ms de delay seguro para não estourar o limite da API do Tiny
+                        const urlDet = `https://api.tiny.com.br/public-api/v3/pedidos/${p.id}`;
+                        let resDet = await fetchComRetry(urlDet);
 
-                            if (prodId) {
-                                vendasPorProdutoMap[prodId] = (vendasPorProdutoMap[prodId] || 0) + 1;
-                            }
-                            if (rawSku) {
-                                vendasPorProdutoMap[rawSku] = (vendasPorProdutoMap[rawSku] || 0) + 1;
-                                vendasPorProdutoMap[lowerSku] = (vendasPorProdutoMap[lowerSku] || 0) + 1;
+                        if (resDet.ok) {
+                            const det = await resDet.json();
+                            const itens = det.itens || [];
+                            for (const item of itens) {
+                                const prodId = String(item.produto?.id || item.idProduto || '');
+                                const skuCandidate = item.produto?.sku || item.produto?.codigo || item.sku || item.codigo || '';
+                                const rawSku = String(skuCandidate).trim();
+                                const lowerSku = rawSku.toLowerCase();
+
+                                if (prodId) {
+                                    vendasPorProdutoMap[prodId] = (vendasPorProdutoMap[prodId] || 0) + 1;
+                                }
+                                if (rawSku) {
+                                    vendasPorProdutoMap[rawSku] = (vendasPorProdutoMap[rawSku] || 0) + 1;
+                                    vendasPorProdutoMap[lowerSku] = (vendasPorProdutoMap[lowerSku] || 0) + 1;
+                                }
                             }
                         }
+                    } catch(errDet) {
+                        console.error(`Erro ao detalhar pedido ${p.id}:`, errDet);
                     }
-                } catch(errDet) {
-                    console.error(`Erro ao detalhar pedido ${p.id}:`, errDet);
                 }
-            }
 
-            if (pedidos.length < limit) {
-                temMaisPaginas = false;
-            } else {
-                offset += limit;
+                if (pedidos.length < limit) {
+                    temMaisPaginas = false;
+                } else {
+                    offset += limit;
+                }
             }
         }
 
-        console.log(`✅ Sincronização de vendas por pedidos concluída! Total de produtos com vendas: ${Object.keys(vendasPorProdutoMap).length}\n`);
+        console.log(`✅ Sincronização de vendas por pedidos concluída! Total de produtos com vendas: ${Object.keys(vendasPorProdutoMap).length}`);
+
+        // Atualiza os produtos no Firebase Firestore com o número de vendas apurado
+        try {
+            const querySnapshot = await getDocs(collection(db, 'products'));
+            for (const docSnap of querySnapshot.docs) {
+                const data = docSnap.data();
+                const sku = String(data.sku || '').trim();
+                const lowerSku = sku.toLowerCase();
+                const olistId = String(data.olistId || '').trim();
+
+                let qtdVendas = 0;
+                if (olistId && vendasPorProdutoMap[olistId] !== undefined) {
+                    qtdVendas = vendasPorProdutoMap[olistId];
+                } else if (sku && vendasPorProdutoMap[sku] !== undefined) {
+                    qtdVendas = vendasPorProdutoMap[sku];
+                } else if (lowerSku && vendasPorProdutoMap[lowerSku] !== undefined) {
+                    qtdVendas = vendasPorProdutoMap[lowerSku];
+                }
+
+                if (qtdVendas > 0 && data.vendas !== qtdVendas) {
+                    console.log(`📌 Atualizando produto ${data.name} (${sku}) no Firebase com ${qtdVendas} vendas.`);
+                    await setDoc(doc(db, 'products', docSnap.id), { vendas: qtdVendas, updatedAt: new Date().toISOString() }, { merge: true });
+                }
+            }
+        } catch(errFb) {
+            console.error('Erro ao atualizar vendas no Firebase:', errFb);
+        }
+
     } catch (e) {
         console.error('❌ Erro na sincronização de vendas por pedidos:', e);
     }

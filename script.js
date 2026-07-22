@@ -417,28 +417,24 @@ function renderProducts(filterText = '') {
         
         // Fetch vendas em segundo plano se tiver olistId ou SKU do produto
         const identifier = product.olistId || product.sku;
-        if (identifier && !window[`vendas_fetched_${product.id}`]) {
-            window[`vendas_fetched_${product.id}`] = true; // marca pra não buscar de novo nessa sessão
-            const spanVendas = document.getElementById(`card-vendas-${product.id}`);
-            if (spanVendas) spanVendas.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Calculando...`;
-            
+        if (identifier) {
             fetch(`http://localhost:3000/api/produtos/${encodeURIComponent(identifier)}/vendas`)
                 .then(res => res.json())
                 .then(data => {
                     const el = document.getElementById(`card-vendas-${product.id}`);
-                    if (el) el.innerHTML = `<i class='bx bx-cart'></i> ${data.vendas !== undefined ? data.vendas : 0} Vendas`;
-                    
-                    // Se mudou a quantidade de vendas, salva silenciosamente no Firebase
-                    if (product.vendas !== data.vendas && currentUsername) {
-                        product.vendas = data.vendas;
-                        const productRef = doc(db, 'products', product.id);
-                        setDoc(productRef, { vendas: data.vendas, updatedAt: new Date().toISOString() }, { merge: true }).catch(e => console.error(e));
+                    if (data.vendas !== undefined && data.vendas > 0) {
+                        if (el) el.innerHTML = `<i class='bx bx-cart'></i> ${data.vendas} Vendas`;
+                        if (product.vendas !== data.vendas && typeof currentUsername !== 'undefined' && currentUsername) {
+                            product.vendas = data.vendas;
+                            const productRef = doc(db, 'products', product.id);
+                            setDoc(productRef, { vendas: data.vendas, updatedAt: new Date().toISOString() }, { merge: true }).catch(e => console.error(e));
+                        }
+                    } else if (el && (product.vendas === undefined || product.vendas === 0)) {
+                        el.innerHTML = `<i class='bx bx-cart'></i> ${data.vendas !== undefined ? data.vendas : 0} Vendas`;
                     }
                 })
                 .catch(e => {
                     console.error("Erro ao buscar vendas:", e);
-                    const el = document.getElementById(`card-vendas-${product.id}`);
-                    if (el) el.innerHTML = `<i class='bx bx-cart'></i> ${product.vendas || 0} Vendas`;
                 });
         }
     });
