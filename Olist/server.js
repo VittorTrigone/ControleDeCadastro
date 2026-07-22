@@ -159,9 +159,9 @@ async function sincronizarVendasPorPedidos() {
         let config = await lerConfig();
         if (!config.access_token) return;
 
-        // Pega os pedidos a partir da data de criação dos últimos 180 dias
+        // Pega os pedidos a partir da data de criação dos últimos 30 dias (para evitar timeout da API do Tiny)
         const d = new Date();
-        d.setDate(d.getDate() - 180);
+        d.setDate(d.getDate() - 30);
         const dataInicial = d.toISOString().split('T')[0];
 
         let offset = 0;
@@ -217,12 +217,17 @@ async function sincronizarVendasPorPedidos() {
                         const det = await resDet.json();
                         const itens = det.itens || [];
                         for (const item of itens) {
-                            if (item.produto) {
-                                const prodId = String(item.produto.id || '');
-                                const sku = String(item.produto.sku || '').toLowerCase().trim();
-                                
-                                if (prodId) novoMapa[prodId] = (novoMapa[prodId] || 0) + 1;
-                                if (sku) novoMapa[sku] = (novoMapa[sku] || 0) + 1;
+                            const prodId = String(item.produto?.id || item.idProduto || '');
+                            const skuCandidate = item.produto?.sku || item.produto?.codigo || item.sku || item.codigo || '';
+                            const rawSku = String(skuCandidate).trim();
+                            const lowerSku = rawSku.toLowerCase();
+
+                            if (prodId) {
+                                vendasPorProdutoMap[prodId] = (vendasPorProdutoMap[prodId] || 0) + 1;
+                            }
+                            if (rawSku) {
+                                vendasPorProdutoMap[rawSku] = (vendasPorProdutoMap[rawSku] || 0) + 1;
+                                vendasPorProdutoMap[lowerSku] = (vendasPorProdutoMap[lowerSku] || 0) + 1;
                             }
                         }
                     }
@@ -260,6 +265,13 @@ app.get('/api/debug-raw', (req, res) => {
         return nome.includes(termo) || sku.includes(termo);
     });
     res.json({ itens: resultados.slice(0, 10) });
+});
+
+app.get('/api/debug-vendas', (req, res) => {
+    res.json({
+        totalMapeados: Object.keys(vendasPorProdutoMap).length,
+        amostra: Object.entries(vendasPorProdutoMap).slice(0, 30)
+    });
 });
 
 app.get('/api/produtos/:id/vendas', async (req, res) => {
