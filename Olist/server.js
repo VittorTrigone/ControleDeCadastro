@@ -143,12 +143,110 @@ async function sincronizarCatalogo() {
 
         catalogoEmMemoria = todosOsProdutos;
         console.log(`✅ Sincronização concluída! Total: ${catalogoEmMemoria.length} produtos.\n`);
+        
+        // Assim que termina a sync do catálogo, sincroniza as vendas via Pedidos em segundo plano
+        sincronizarVendasPorPedidos();
     } catch (e) {
         console.error('❌ Erro crítico em sincronizarCatalogo:', e);
     }
 }
 
+let vendasPorProdutoMap = {};
+
+async function sincronizarVendasPorPedidos() {
+    console.log('\n🛍️ Iniciando sincronização de vendas via Pedidos...');
+    try {
+        let config = await lerConfig();
+        if (!config.access_token) return;
+
+        // Pega os pedidos a partir da data de criação dos últimos 180 dias
+        const d = new Date();
+        d.setDate(d.getDate() - 180);
+        const dataInicial = d.toISOString().split('T')[0];
+
+        let offset = 0;
+        const limit = 100;
+        let temMaisPaginas = true;
+        const novoMapa = {};
+
+        while (temMaisPaginas) {
+            const url = `https://api.tiny.com.br/public-api/v3/pedidos?dataInicial=${dataInicial}&limit=${limit}&offset=${offset}`;
+            let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
+            
+            if (resposta.status === 401) {
+                try {
+                    config.access_token = await renovarToken();
+                    resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
+                } catch(e) {
+                    break;
+                }
+            }
+
+            if (resposta.status === 429) {
+                await new Promise(r => setTimeout(r, 1500));
+                resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
+            }
+
+            if (!resposta.ok) {
+                console.error(`❌ Erro ao listar pedidos: status ${resposta.status}`);
+                break;
+            }
+
+            const data = await resposta.json();
+            const pedidos = data.itens || [];
+
+            if (pedidos.length === 0) {
+                temMaisPaginas = false;
+                break;
+            }
+
+            for (const p of pedidos) {
+                // Descarta pedidos cancelados (situação 2)
+                if (p.situacao === 2) continue;
+
+                try {
+                    const urlDet = `https://api.tiny.com.br/public-api/v3/pedidos/${p.id}`;
+                    let resDet = await fetch(urlDet, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
+                    
+                    if (resDet.status === 429) {
+                        await new Promise(r => setTimeout(r, 1000));
+                        resDet = await fetch(urlDet, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
+                    }
+
+                    if (resDet.ok) {
+                        const det = await resDet.json();
+                        const itens = det.itens || [];
+                        for (const item of itens) {
+                            if (item.produto) {
+                                const prodId = String(item.produto.id || '');
+                                const sku = String(item.produto.sku || '').toLowerCase().trim();
+                                
+                                if (prodId) novoMapa[prodId] = (novoMapa[prodId] || 0) + 1;
+                                if (sku) novoMapa[sku] = (novoMapa[sku] || 0) + 1;
+                            }
+                        }
+                    }
+                } catch(errDet) {
+                    console.error(`Erro ao detalhar pedido ${p.id}:`, errDet);
+                }
+            }
+
+            if (pedidos.length < limit) {
+                temMaisPaginas = false;
+            } else {
+                offset += limit;
+            }
+        }
+
+        vendasPorProdutoMap = novoMapa;
+        console.log(`✅ Sincronização de vendas por pedidos concluída! Total de produtos com vendas: ${Object.keys(novoMapa).length}\n`);
+    } catch (e) {
+        console.error('❌ Erro na sincronização de vendas por pedidos:', e);
+    }
+}
+
 setInterval(sincronizarCatalogo, 1000 * 60 * 10);
+setInterval(sincronizarVendasPorPedidos, 1000 * 60 * 15);
 
 app.get('/api/debug-produto', (req, res) => {
     res.json({ produto: catalogoEmMemoria.length > 0 ? catalogoEmMemoria[0] : null });
@@ -164,70 +262,32 @@ app.get('/api/debug-raw', (req, res) => {
     res.json({ itens: resultados.slice(0, 10) });
 });
 
-app.get('/api/debug-estoque/:id', async (req, res) => {
-    try {
-        let config = await lerConfig();
-        const url = `https://api.tiny.com.br/public-api/v3/estoque/${req.params.id}`;
-        let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-        if (resposta.status === 401) {
-            config.access_token = await renovarToken();
-            resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-        }
-        const text = await resposta.text();
-        res.json({ status: resposta.status, body: text });
-    } catch(e) {
-        res.json({ error: e.message });
-    }
-});
-
-app.get('/api/debug-logs/:id', async (req, res) => {
-    try {
-        let config = await lerConfig();
-        const url = `https://api.tiny.com.br/public-api/v3/estoque/${req.params.id}/logs-movimentacao?tipo=S`;
-        let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-        const text = await resposta.text();
-        res.json({ status: resposta.status, body: text });
-    } catch(e) {
-        res.json({ error: e.message });
-    }
-});
-
 app.get('/api/produtos/:id/vendas', async (req, res) => {
     try {
-        let config = await lerConfig();
-        let totalVendas = 0;
-        let offset = 0;
-        const limit = 100;
-        
-        while (true) {
-            const url = `https://api.tiny.com.br/public-api/v3/estoque/${req.params.id}/logs-movimentacao?tipo=S&limit=${limit}&offset=${offset}`;
-            let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-            
-            if (resposta.status === 401) {
-                config.access_token = await renovarToken();
-                resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-            }
-            
-            if (!resposta.ok) {
-                console.error(`Erro ao buscar logs do produto ${req.params.id}: status ${resposta.status}`);
-                break;
-            }
-            
-            const data = await resposta.json();
-            const itens = data.itens || [];
-            
-            if (itens.length === 0) break;
-            
-            // Cada movimentação de saída 'S' (independente da quantidade de un) conta como 1 venda
-            totalVendas += itens.length;
-            
-            if (itens.length < limit) break;
-            offset += limit;
+        const rawParam = String(req.params.id || '').trim();
+        const lowerParam = rawParam.toLowerCase();
+
+        // 1. Busca no mapa de vendas por pedidos em memória (por ID ou SKU)
+        if (vendasPorProdutoMap[rawParam] !== undefined) {
+            return res.json({ vendas: vendasPorProdutoMap[rawParam] });
         }
-        
-        res.json({ vendas: totalVendas });
+        if (vendasPorProdutoMap[lowerParam] !== undefined) {
+            return res.json({ vendas: vendasPorProdutoMap[lowerParam] });
+        }
+
+        // 2. Se for SKU, busca pelo ID resolvido do catálogo em memória
+        const encontrado = catalogoEmMemoria.find(p => String(p.sku || '').toLowerCase().trim() === lowerParam || String(p.id) === rawParam);
+        if (encontrado) {
+            if (encontrado.id && vendasPorProdutoMap[String(encontrado.id)] !== undefined) {
+                return res.json({ vendas: vendasPorProdutoMap[String(encontrado.id)] });
+            }
+            if (encontrado.sku && vendasPorProdutoMap[String(encontrado.sku).toLowerCase().trim()] !== undefined) {
+                return res.json({ vendas: vendasPorProdutoMap[String(encontrado.sku).toLowerCase().trim()] });
+            }
+        }
+
+        res.json({ vendas: 0 });
     } catch(e) {
-        console.error('Erro na rota de vendas:', e);
         res.status(500).json({ vendas: 0, error: e.message });
     }
 });

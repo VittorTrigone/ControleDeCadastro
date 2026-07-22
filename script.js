@@ -415,17 +415,18 @@ function renderProducts(filterText = '') {
         `;
         productsGrid.appendChild(card);
         
-        // Fetch vendas in background se o produto estiver conectado ao Olist
-        if (product.olistId && !window[`vendas_fetched_${product.id}`]) {
+        // Fetch vendas em segundo plano se tiver olistId ou SKU do produto
+        const identifier = product.olistId || product.sku;
+        if (identifier && !window[`vendas_fetched_${product.id}`]) {
             window[`vendas_fetched_${product.id}`] = true; // marca pra não buscar de novo nessa sessão
             const spanVendas = document.getElementById(`card-vendas-${product.id}`);
             if (spanVendas) spanVendas.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Calculando...`;
             
-            fetch(`http://localhost:3000/api/produtos/${product.olistId}/vendas`)
+            fetch(`http://localhost:3000/api/produtos/${encodeURIComponent(identifier)}/vendas`)
                 .then(res => res.json())
                 .then(data => {
                     const el = document.getElementById(`card-vendas-${product.id}`);
-                    if (el) el.innerHTML = `<i class='bx bx-cart'></i> ${data.vendas} Vendas`;
+                    if (el) el.innerHTML = `<i class='bx bx-cart'></i> ${data.vendas !== undefined ? data.vendas : 0} Vendas`;
                     
                     // Se mudou a quantidade de vendas, salva silenciosamente no Firebase
                     if (product.vendas !== data.vendas && currentUsername) {
