@@ -204,7 +204,7 @@ async function sincronizarVendasPorPedidos() {
         let temMaisPaginas = true;
 
         while (temMaisPaginas) {
-            const url = `https://api.tiny.com.br/public-api/v3/pedidos?dataInicial=${dataInicial}&limit=${limit}&offset=${offset}`;
+            const url = `https://api.tiny.com.br/public-api/v3/pedidos?dataInicial=${dataInicial}&limit=${limit}&offset=${offset}&orderBy=desc`;
             let resposta = await fetchComRetry(url);
 
             if (!resposta.ok) {
@@ -225,6 +225,7 @@ async function sincronizarVendasPorPedidos() {
                 if (p.situacao === 2) continue;
 
                 try {
+                    await new Promise(r => setTimeout(r, 450)); // 450ms de delay para não tomar 429 da API do Tiny
                     const urlDet = `https://api.tiny.com.br/public-api/v3/pedidos/${p.id}`;
                     let resDet = await fetchComRetry(urlDet);
 
