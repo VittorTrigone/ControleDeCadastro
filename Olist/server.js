@@ -151,6 +151,41 @@ async function sincronizarCatalogo() {
     }
 }
 
+async function fetchComRetry(url, options = {}, maxRetries = 5) {
+    let config = await lerConfig();
+    let opts = {
+        ...options,
+        headers: {
+            'Authorization': `Bearer ${config.access_token}`,
+            ...(options.headers || {})
+        }
+    };
+    
+    for (let i = 1; i <= maxRetries; i++) {
+        let resposta = await fetch(url, opts);
+        
+        if (resposta.status === 401) {
+            try {
+                config.access_token = await renovarToken();
+                opts.headers['Authorization'] = `Bearer ${config.access_token}`;
+                resposta = await fetch(url, opts);
+            } catch(e) {
+                return resposta;
+            }
+        }
+        
+        if (resposta.status === 429) {
+            const delay = 1500 * i;
+            console.log(`⏳ Rate limit 429. Aguardando ${delay}ms... (tentativa ${i}/${maxRetries})`);
+            await new Promise(r => setTimeout(r, delay));
+            continue;
+        }
+        
+        return resposta;
+    }
+    return await fetch(url, opts);
+}
+
 let vendasPorProdutoMap = {};
 
 async function sincronizarVendasPorPedidos() {
@@ -159,7 +194,7 @@ async function sincronizarVendasPorPedidos() {
         let config = await lerConfig();
         if (!config.access_token) return;
 
-        // Pega os pedidos a partir da data de criação dos últimos 30 dias (para evitar timeout da API do Tiny)
+        // Pega os pedidos dos últimos 30 dias
         const d = new Date();
         d.setDate(d.getDate() - 30);
         const dataInicial = d.toISOString().split('T')[0];
@@ -167,25 +202,10 @@ async function sincronizarVendasPorPedidos() {
         let offset = 0;
         const limit = 100;
         let temMaisPaginas = true;
-        const novoMapa = {};
 
         while (temMaisPaginas) {
             const url = `https://api.tiny.com.br/public-api/v3/pedidos?dataInicial=${dataInicial}&limit=${limit}&offset=${offset}`;
-            let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-            
-            if (resposta.status === 401) {
-                try {
-                    config.access_token = await renovarToken();
-                    resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-                } catch(e) {
-                    break;
-                }
-            }
-
-            if (resposta.status === 429) {
-                await new Promise(r => setTimeout(r, 1500));
-                resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-            }
+            let resposta = await fetchComRetry(url);
 
             if (!resposta.ok) {
                 console.error(`❌ Erro ao listar pedidos: status ${resposta.status}`);
@@ -206,12 +226,7 @@ async function sincronizarVendasPorPedidos() {
 
                 try {
                     const urlDet = `https://api.tiny.com.br/public-api/v3/pedidos/${p.id}`;
-                    let resDet = await fetch(urlDet, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-                    
-                    if (resDet.status === 429) {
-                        await new Promise(r => setTimeout(r, 1000));
-                        resDet = await fetch(urlDet, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
-                    }
+                    let resDet = await fetchComRetry(urlDet);
 
                     if (resDet.ok) {
                         const det = await resDet.json();
@@ -243,8 +258,7 @@ async function sincronizarVendasPorPedidos() {
             }
         }
 
-        vendasPorProdutoMap = novoMapa;
-        console.log(`✅ Sincronização de vendas por pedidos concluída! Total de produtos com vendas: ${Object.keys(novoMapa).length}\n`);
+        console.log(`✅ Sincronização de vendas por pedidos concluída! Total de produtos com vendas: ${Object.keys(vendasPorProdutoMap).length}\n`);
     } catch (e) {
         console.error('❌ Erro na sincronização de vendas por pedidos:', e);
     }
