@@ -167,7 +167,7 @@ app.get('/api/debug-raw', (req, res) => {
 app.get('/api/debug-estoque/:id', async (req, res) => {
     try {
         let config = await lerConfig();
-        const url = `https://erp.tiny.com.br/public-api/v3/estoque/${req.params.id}`;
+        const url = `https://api.tiny.com.br/public-api/v3/estoque/${req.params.id}`;
         let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
         if (resposta.status === 401) {
             config.access_token = await renovarToken();
@@ -183,7 +183,7 @@ app.get('/api/debug-estoque/:id', async (req, res) => {
 app.get('/api/debug-logs/:id', async (req, res) => {
     try {
         let config = await lerConfig();
-        const url = `https://erp.tiny.com.br/public-api/v3/estoque/${req.params.id}/logs-movimentacao?tipo=S`;
+        const url = `https://api.tiny.com.br/public-api/v3/estoque/${req.params.id}/logs-movimentacao?tipo=S`;
         let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
         const text = await resposta.text();
         res.json({ status: resposta.status, body: text });
@@ -200,7 +200,7 @@ app.get('/api/produtos/:id/vendas', async (req, res) => {
         const limit = 100;
         
         while (true) {
-            const url = `https://erp.tiny.com.br/public-api/v3/estoque/${req.params.id}/logs-movimentacao?tipo=S&limit=${limit}&offset=${offset}`;
+            const url = `https://api.tiny.com.br/public-api/v3/estoque/${req.params.id}/logs-movimentacao?tipo=S&limit=${limit}&offset=${offset}`;
             let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
             
             if (resposta.status === 401) {
@@ -218,14 +218,8 @@ app.get('/api/produtos/:id/vendas', async (req, res) => {
             
             if (itens.length === 0) break;
             
-            itens.forEach(item => {
-                const tipoLog = String(item.tipo || '').toUpperCase();
-                const obs = String(item.observacao || '').toUpperCase();
-                // A UI do Tiny mostra (V) 12345. O tipo na API geralmente é 'V' (Venda) ou 'N' (Nota), etc.
-                if (tipoLog === 'V' || tipoLog.includes('(V)') || tipoLog.includes('VENDA') || obs.includes('VENDA')) {
-                    totalVendas++;
-                }
-            });
+            // Cada movimentação de saída 'S' (independente da quantidade de un) conta como 1 venda
+            totalVendas += itens.length;
             
             if (itens.length < limit) break;
             offset += limit;
@@ -284,7 +278,7 @@ app.post('/api/produtos/batch', async (req, res) => {
         let saldo_real = 0;
         try {
             // Buscando especificamente no endpoint de ESTOQUE do produto
-            const url = `https://erp.tiny.com.br/public-api/v3/estoque/${prod.id}`;
+            const url = `https://api.tiny.com.br/public-api/v3/estoque/${prod.id}`;
             let resposta = await fetch(url, { headers: { 'Authorization': `Bearer ${config.access_token}` } });
             
             if (resposta.status === 401) {
@@ -319,7 +313,7 @@ app.put('/api/produtos/:id/localizacao', async (req, res) => {
     try {
         console.log(`\n✏️ Alterando localização do produto ${idProduto} para: ${novaLocalizacao}`);
         
-        const urlBusca = `https://erp.tiny.com.br/public-api/v3/produtos/${idProduto}`;
+        const urlBusca = `https://api.tiny.com.br/public-api/v3/produtos/${idProduto}`;
         let resposta = await fetch(urlBusca, { 
             headers: { 'Authorization': `Bearer ${config.access_token}` }
         });
